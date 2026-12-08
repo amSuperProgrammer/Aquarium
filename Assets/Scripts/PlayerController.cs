@@ -48,7 +48,7 @@ public class PlayerController : MonoBehaviour
     {
         if (cameraPivot == null || cameraLens == null) return;
 
-        Vector2 delta = Mouse.current.delta.ReadValue() * sensitivity;
+        Vector2 delta = Mouse.current.delta.ReadValue() * sensitivity * Time.deltaTime;
         smoothDelta = Vector2.Lerp(smoothDelta, delta, 1f - Mathf.Exp(-20f * Time.unscaledDeltaTime));
 
         // Горизонталь — вращаем пивот вокруг глобального Up

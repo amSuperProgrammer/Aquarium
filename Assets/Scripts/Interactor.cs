@@ -21,19 +21,29 @@ public class Interactor : MonoBehaviour
         Transform origin = raycastOrigin != null ? raycastOrigin : transform;
         IInteractable foundInteractable = null;
 
+        bool pressed = interactAction != null && interactAction.action != null && interactAction.action.WasPressedThisFrame();
+
+        // Если держим подбираемый предмет - E его ставит, больше ничего не интерпретируем
+        if (Pickupable.CurrentlyHeld != null)
+        {
+            if (pressed)
+            {
+                Pickupable.CurrentlyHeld.PlaceDown();
+            }
+
+            if (foundInteractable != currentInteractable)
+            {
+                currentInteractable = null;
+                OnInteractionChanged?.Invoke(null);
+            }
+            return;
+        }
+
         if (Physics.Raycast(origin.position, origin.forward, out RaycastHit hit, maxDistance, interactableLayer))
         {
             if (hit.collider.TryGetComponent(out IInteractable interactable))
             {
-                // Если мы уже что-то держим, и это тоже Pickupable - игнорируем текст
-                if (Pickupable.CurrentlyHeld != null && interactable is Pickupable)
-                {
-                    foundInteractable = null;
-                }
-                else
-                {
-                    foundInteractable = interactable;
-                }
+                foundInteractable = interactable;
             }
         }
 
@@ -43,7 +53,7 @@ public class Interactor : MonoBehaviour
             OnInteractionChanged?.Invoke(currentInteractable?.InteractionText);
         }
 
-        if (currentInteractable != null && interactAction.action.WasPressedThisFrame())
+        if (currentInteractable != null && pressed)
         {
             currentInteractable.Interact();
         }

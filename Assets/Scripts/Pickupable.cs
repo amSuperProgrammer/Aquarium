@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 public class Pickupable : MonoBehaviour, IInteractable
 {
@@ -16,9 +15,9 @@ public class Pickupable : MonoBehaviour, IInteractable
     private Transform holdPoint;
     private Transform playerCamera;
     private Rigidbody rb;
-    private bool isHeld = false;
     private Collider col;
-    private bool justPickedUp = false;
+
+    public bool IsHeld { get; private set; } = false;
 
     void Start()
     {
@@ -35,20 +34,13 @@ public class Pickupable : MonoBehaviour, IInteractable
 
     void Update()
     {
-        if (!isHeld) return;
+        if (!IsHeld) return;
 
-        if (!justPickedUp && Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
+        // Призрачная подсветка места установки + удержание предмета перед камерой
+        if (TryGetPlacement(out Vector3 pos, out Quaternion rot))
         {
-            PlaceDown();
-            return;
-        }
-        justPickedUp = false;
-
-        Ray ray = new Ray(playerCamera.position, playerCamera.forward);
-        if (Physics.Raycast(ray, out RaycastHit hit, placementRange, placementLayer))
-        {
-            transform.position = hit.point;
-            transform.rotation = Quaternion.FromToRotation(Vector3.up, hit.normal) * Quaternion.Euler(rotationOffset);
+            transform.position = pos;
+            transform.rotation = rot;
         }
         else
         {
@@ -59,16 +51,35 @@ public class Pickupable : MonoBehaviour, IInteractable
 
     public void Interact()
     {
-        if (!isHeld && CurrentlyHeld == null)
+        // Подбором занимается только Interactor, поэтому гонки за кадр ввода больше нет
+        if (!IsHeld && CurrentlyHeld == null)
         {
             Pickup();
         }
     }
 
+    /// <summary>Вызывается Interactor'ом при нажатии E, пока предмет в руках.</summary>
+    public void PlaceDown()
+    {
+        if (!IsHeld) return;
+
+        IsHeld = false;
+        CurrentlyHeld = null;
+        transform.SetParent(null);
+
+        if (TryGetPlacement(out Vector3 pos, out Quaternion rot))
+        {
+            transform.position = pos;
+            transform.rotation = rot;
+        }
+
+        rb.isKinematic = false;
+        col.enabled = true;
+    }
+
     void Pickup()
     {
-        isHeld = true;
-        justPickedUp = true;
+        IsHeld = true;
         CurrentlyHeld = this;
 
         rb.isKinematic = true;
@@ -76,29 +87,19 @@ public class Pickupable : MonoBehaviour, IInteractable
         transform.SetParent(holdPoint);
     }
 
-    void PlaceDown()
+    bool TryGetPlacement(out Vector3 position, out Quaternion rotation)
     {
+        position = default;
+        rotation = default;
+
         Ray ray = new Ray(playerCamera.position, playerCamera.forward);
-        if (Physics.Raycast(ray, out RaycastHit hit, placementRange, placementLayer))
+        if (!Physics.Raycast(ray, out RaycastHit hit, placementRange, placementLayer))
         {
-            isHeld = false;
-            CurrentlyHeld = null;
-            transform.SetParent(null);
-
-            transform.position = hit.point;
-            transform.rotation = Quaternion.FromToRotation(Vector3.up, hit.normal) * Quaternion.Euler(rotationOffset);
-
-            rb.isKinematic = false;
-            col.enabled = true;
+            return false;
         }
-        else
-        {
-            isHeld = false;
-            CurrentlyHeld = null;
-            transform.SetParent(null);
 
-            rb.isKinematic = false;
-            col.enabled = true;
-        }
+        position = hit.point;
+        rotation = Quaternion.FromToRotation(Vector3.up, hit.normal) * Quaternion.Euler(rotationOffset);
+        return true;
     }
 }
